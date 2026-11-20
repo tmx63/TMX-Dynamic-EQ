@@ -1,0 +1,570 @@
+desc:TMX 8-Band Dynamic EQ
+tags:equalizer dynamic EQ
+
+slider1:1<0,3,1{Off,Peak,Low Shelf,High Shelf}>-B1 Type
+slider2:250<20,20000,0:log>-B1 Freq (Hz)
+slider3:0<-24,24,0.1>-B1 Gain (dB)
+slider4:1<0.1,10,0.01:log>-B1 Q
+slider5:0<-24,24,0.1>-B1 Dyn Range (dB)
+slider6:-30<-60,0,0.1>-B1 Threshold (dB)
+slider7:10<0.1,200,0.1:log>-B1 Attack (ms)
+slider8:150<5,2000,1:log>-B1 Release (ms)
+slider9:1<0,3,1{Off,Peak,Low Shelf,High Shelf}>-B2 Type
+slider10:500<20,20000,0:log>-B2 Freq (Hz)
+slider11:0<-24,24,0.1>-B2 Gain (dB)
+slider12:1<0.1,10,0.01:log>-B2 Q
+slider13:0<-24,24,0.1>-B2 Dyn Range (dB)
+slider14:-30<-60,0,0.1>-B2 Threshold (dB)
+slider15:10<0.1,200,0.1:log>-B2 Attack (ms)
+slider16:150<5,2000,1:log>-B2 Release (ms)
+slider17:1<0,3,1{Off,Peak,Low Shelf,High Shelf}>-B3 Type
+slider18:1000<20,20000,0:log>-B3 Freq (Hz)
+slider19:0<-24,24,0.1>-B3 Gain (dB)
+slider20:1<0.1,10,0.01:log>-B3 Q
+slider21:0<-24,24,0.1>-B3 Dyn Range (dB)
+slider22:-30<-60,0,0.1>-B3 Threshold (dB)
+slider23:10<0.1,200,0.1:log>-B3 Attack (ms)
+slider24:150<5,2000,1:log>-B3 Release (ms)
+slider25:1<0,3,1{Off,Peak,Low Shelf,High Shelf}>-B4 Type
+slider26:2000<20,20000,0:log>-B4 Freq (Hz)
+slider27:0<-24,24,0.1>-B4 Gain (dB)
+slider28:1<0.1,10,0.01:log>-B4 Q
+slider29:0<-24,24,0.1>-B4 Dyn Range (dB)
+slider30:-30<-60,0,0.1>-B4 Threshold (dB)
+slider31:10<0.1,200,0.1:log>-B4 Attack (ms)
+slider32:150<5,2000,1:log>-B4 Release (ms)
+slider33:1<0,3,1{Off,Peak,Low Shelf,High Shelf}>-B5 Type
+slider34:3000<20,20000,0:log>-B5 Freq (Hz)
+slider35:0<-24,24,0.1>-B5 Gain (dB)
+slider36:1<0.1,10,0.01:log>-B5 Q
+slider37:0<-24,24,0.1>-B5 Dyn Range (dB)
+slider38:-30<-60,0,0.1>-B5 Threshold (dB)
+slider39:10<0.1,200,0.1:log>-B5 Attack (ms)
+slider40:150<5,2000,1:log>-B5 Release (ms)
+slider41:1<0,3,1{Off,Peak,Low Shelf,High Shelf}>-B6 Type
+slider42:4000<20,20000,0:log>-B6 Freq (Hz)
+slider43:0<-24,24,0.1>-B6 Gain (dB)
+slider44:1<0.1,10,0.01:log>-B6 Q
+slider45:0<-24,24,0.1>-B6 Dyn Range (dB)
+slider46:-30<-60,0,0.1>-B6 Threshold (dB)
+slider47:10<0.1,200,0.1:log>-B6 Attack (ms)
+slider48:150<5,2000,1:log>-B6 Release (ms)
+slider49:1<0,3,1{Off,Peak,Low Shelf,High Shelf}>-B7 Type
+slider50:6000<20,20000,0:log>-B7 Freq (Hz)
+slider51:0<-24,24,0.1>-B7 Gain (dB)
+slider52:1<0.1,10,0.01:log>-B7 Q
+slider53:0<-24,24,0.1>-B7 Dyn Range (dB)
+slider54:-30<-60,0,0.1>-B7 Threshold (dB)
+slider55:10<0.1,200,0.1:log>-B7 Attack (ms)
+slider56:150<5,2000,1:log>-B7 Release (ms)
+slider57:1<0,3,1{Off,Peak,Low Shelf,High Shelf}>-B8 Type
+slider58:8000<20,20000,0:log>-B8 Freq (Hz)
+slider59:0<-24,24,0.1>-B8 Gain (dB)
+slider60:1<0.1,10,0.01:log>-B8 Q
+slider61:0<-24,24,0.1>-B8 Dyn Range (dB)
+slider62:-30<-60,0,0.1>-B8 Threshold (dB)
+slider63:10<0.1,200,0.1:log>-B8 Attack (ms)
+slider64:150<5,2000,1:log>-B8 Release (ms)
+
+in_pin:left input
+in_pin:right input
+out_pin:left output
+out_pin:right output
+
+@init
+// ---------- memory layout (index = param*8 + band) ----------
+pTYP=0; pFRQ=8; pGN=16; pQ=24; pRNG=32; pTHR=40; pAT=48; pRL=56;
+cT0=100; cKD=108; cA1=116; cA2=124; cA3=132; cM0=140; cM1=148; cM2=156;
+cAA=164; cAR=172; cDA1=180; cDA2=188; cDA3=196;
+sIC1L=300; sIC2L=308; sIC1R=316; sIC2R=324;
+sD1L=332; sD2L=340; sD1R=348; sD2R=356;
+sENV=364; sENVDB=372; sCURG=380;
+gHOLD=400; gHOLDT=408; gSAVT=416;
+memset(300, 0, 100);
+memset(400, 0, 24);
+LN10_40 = log(10)/40;
+
+// band colors (r,g,b) at 500..523
+500[0]=1.00; 500[1]=0.60; 500[2]=0.20;
+500[3]=1.00; 500[4]=0.85; 500[5]=0.30;
+500[6]=0.55; 500[7]=0.85; 500[8]=0.30;
+500[9]=0.30; 500[10]=0.85; 500[11]=0.75;
+500[12]=0.35; 500[13]=0.60; 500[14]=1.00;
+500[15]=0.70; 500[16]=0.50; 500[17]=1.00;
+500[18]=1.00; 500[19]=0.45; 500[20]=0.75;
+500[21]=1.00; 500[22]=0.40; 500[23]=0.40;
+// default freqs at 600..607
+600[0]=250; 600[1]=500; 600[2]=1000; 600[3]=2000;
+600[4]=3000; 600[5]=4000; 600[6]=6000; 600[7]=8000;
+// graph grid freqs at 610..617
+610[0]=50; 610[1]=100; 610[2]=200; 610[3]=500;
+610[4]=1000; 610[5]=2000; 610[6]=5000; 610[7]=10000;
+
+ub=0; loop(8, sENVDB[ub] = -120; gHOLD[ub] = -120; gSAVT[ub] = 1; ub += 1;);
+
+// ---------- DSP functions (audio thread) ----------
+function calc_eq(b, g) local(A, t, k, sA, tp, qq)
+(
+  A = exp(g*LN10_40);
+  tp = pTYP[b];
+  qq = max(pQ[b], 0.1);
+  tp < 1.5 ? (
+    t = cT0[b]; k = 1/(qq*A);
+    cM0[b] = 1; cM1[b] = k*(A*A - 1); cM2[b] = 0;
+  ) : (
+    tp < 2.5 ? (
+      sA = sqrt(A); t = cT0[b]/sA; k = 1/qq;
+      cM0[b] = 1; cM1[b] = k*(A - 1); cM2[b] = A*A - 1;
+    ) : (
+      sA = sqrt(A); t = cT0[b]*sA; k = 1/qq;
+      cM0[b] = A*A; cM1[b] = k*(1 - A)*A; cM2[b] = 1 - A*A;
+    );
+  );
+  cA1[b] = 1/(1 + t*(t + k));
+  cA2[b] = t*cA1[b];
+  cA3[b] = t*cA2[b];
+  sCURG[b] = g;
+);
+
+function upd_all() local(b, p, f, t, kd)
+(
+  b = 0;
+  loop(8,
+    p = 0;
+    loop(8, 0[p*8 + b] = slider(1 + b*8 + p); p += 1;);
+    f = min(max(pFRQ[b], 20), srate*0.45);
+    cT0[b] = tan($pi*f/srate);
+    kd = 1/max(pQ[b], 0.1);
+    cKD[b] = kd;
+    t = cT0[b];
+    cDA1[b] = 1/(1 + t*(t + kd));
+    cDA2[b] = t*cDA1[b];
+    cDA3[b] = t*cDA2[b];
+    cAA[b] = exp(-1/(max(pAT[b], 0.1)*0.001*srate));
+    cAR[b] = exp(-1/(max(pRL[b], 1)*0.001*srate));
+    calc_eq(b, pGN[b]);
+    b += 1;
+  );
+);
+
+// ---------- GUI functions (gfx thread only) ----------
+function f2x(f) ( gx + gw*log(f/20)/6.907755279 );
+function db2y(d) ( gy + gh*(0.5 - d/48) );
+
+function bandmag(b, f, g) local(A, W, W2, Q, num, den, tp)
+(
+  A = exp(g*LN10_40);
+  W = tan($pi*min(f, srate*0.49)/srate)/cT0[b];
+  W2 = W*W;
+  Q = max(pQ[b], 0.1);
+  tp = pTYP[b];
+  tp < 1.5 ? (
+    num = sqr(1 - W2) + sqr(W*A/Q);
+    den = sqr(1 - W2) + sqr(W/(A*Q));
+  ) : (
+    tp < 2.5 ? (
+      num = A*A*(sqr(A - W2) + A*W2/(Q*Q));
+      den = sqr(1 - A*W2) + A*W2/(Q*Q);
+    ) : (
+      num = A*A*(sqr(1 - A*W2) + A*W2/(Q*Q));
+      den = sqr(A - W2) + A*W2/(Q*Q);
+    );
+  );
+  10*log10(num/den);
+);
+
+function setp(b, p, v) local(idx)
+(
+  idx = 1 + b*8 + p;
+  slider(idx) = v;
+  0[p*8 + b] = v;
+  slider_automate(2^(idx - 1));
+  need_upd = 1;
+);
+
+function newval(p, v0, d) local(v)
+(
+  v = v0;
+  p == 1 ? (v = min(max(v0*exp(d*0.0138629436), 20), 20000););
+  p == 2 ? (v = min(max(v0 + d*0.1, -24), 24););
+  p == 3 ? (v = min(max(v0*exp(d*0.0086643398), 0.1), 10););
+  p == 4 ? (v = min(max(v0 + d*0.1, -24), 24););
+  p == 5 ? (v = min(max(v0 + d*0.2, -60), 0););
+  p == 6 ? (v = min(max(v0*exp(d*0.0115524530), 0.1), 200););
+  p == 7 ? (v = min(max(v0*exp(d*0.0115524530), 5), 2000););
+  v;
+);
+
+function defval(b, p) local(v)
+(
+  v = 0;
+  p == 1 ? (v = 600[b];);
+  p == 3 ? (v = 1;);
+  p == 5 ? (v = -30;);
+  p == 6 ? (v = 10;);
+  p == 7 ? (v = 150;);
+  v;
+);
+
+function setcol(b, a) ( gfx_set(500[b*3], 500[b*3+1], 500[b*3+2], a); );
+
+function rtext(xr, y, s) local(tw, th)
+(
+  gfx_measurestr(s, tw, th);
+  gfx_x = xr - tw; gfx_y = y;
+  gfx_drawstr(s);
+);
+
+upd_all();
+need_upd = 1;
+drag_mode = 0;
+
+@slider
+upd_all();
+
+@block
+need_upd ? ( upd_all(); need_upd = 0; );
+
+@sample
+dryL = spl0;
+dryR = num_ch > 1 ? spl1 : spl0;
+xL = dryL; xR = dryR;
+b = 0;
+loop(8,
+  tp = pTYP[b];
+  tp > 0.5 ? (
+    // ---- detector: band-limited copy of the input ----
+    a1 = cDA1[b]; a2 = cDA2[b]; a3 = cDA3[b]; kd = cKD[b];
+    ic1 = sD1L[b]; ic2 = sD2L[b];
+    v3 = dryL - ic2; v1 = a1*ic1 + a2*v3; v2 = ic2 + a2*ic1 + a3*v3;
+    sD1L[b] = 2*v1 - ic1; sD2L[b] = 2*v2 - ic2;
+    dL = tp < 1.5 ? (kd*v1) : (tp < 2.5 ? v2 : (dryL - kd*v1 - v2));
+    ic1 = sD1R[b]; ic2 = sD2R[b];
+    v3 = dryR - ic2; v1 = a1*ic1 + a2*v3; v2 = ic2 + a2*ic1 + a3*v3;
+    sD1R[b] = 2*v1 - ic1; sD2R[b] = 2*v2 - ic2;
+    dR = tp < 1.5 ? (kd*v1) : (tp < 2.5 ? v2 : (dryR - kd*v1 - v2));
+    det = max(abs(dL), abs(dR));
+    env = sENV[b];
+    env = det > env ? det + cAA[b]*(env - det) : det + cAR[b]*(env - det);
+    sENV[b] = env;
+    edb = log(env + 0.000000001)*8.685889638;
+    sENVDB[b] = edb;
+
+    // ---- dynamics: gain moves from Gain toward Gain+Range above threshold (6 dB soft knee) ----
+    rng = pRNG[b];
+    rng != 0 ? (
+      kt = min(max((edb - pTHR[b] + 3)/6, 0), 1);
+      calc_eq(b, pGN[b] + rng*kt*kt*(3 - 2*kt));
+    );
+
+    // ---- EQ filter (Simper SVF) ----
+    a1 = cA1[b]; a2 = cA2[b]; a3 = cA3[b]; m0 = cM0[b]; m1 = cM1[b]; m2 = cM2[b];
+    ic1 = sIC1L[b]; ic2 = sIC2L[b];
+    v3 = xL - ic2; v1 = a1*ic1 + a2*v3; v2 = ic2 + a2*ic1 + a3*v3;
+    sIC1L[b] = 2*v1 - ic1; sIC2L[b] = 2*v2 - ic2;
+    xL = m0*xL + m1*v1 + m2*v2;
+    ic1 = sIC1R[b]; ic2 = sIC2R[b];
+    v3 = xR - ic2; v1 = a1*ic1 + a2*v3; v2 = ic2 + a2*ic1 + a3*v3;
+    sIC1R[b] = 2*v1 - ic1; sIC2R[b] = 2*v2 - ic2;
+    xR = m0*xR + m1*v1 + m2*v2;
+  ) : (
+    sENVDB[b] = -120;
+  );
+  b += 1;
+);
+spl0 = xL;
+num_ch > 1 ? (spl1 = xR;);
+
+@gfx 1040 620
+gfx_clear = 1710618;
+uW = gfx_w; uH = gfx_h;
+rowH = 21; hdrH = 24; nrows = 10;
+stripH = hdrH + nrows*rowH + 8;
+stripY = uH - stripH - 8;
+gx = 40; gy = 12; gw = uW - gx - 14; gh = stripY - gy - 30;
+gh < 60 ? (gh = 60;);
+sw = (uW - 16)/8;
+unow = time_precise();
+
+// ================= mouse =================
+msx = mouse_x; msy = mouse_y;
+ulmb = mouse_cap & 1;
+ufine = (mouse_cap & 12) ? 0.1 : 1;
+upress = ulmb && !ulmb_prev;
+
+upress ? (
+  udbl = (unow - lastc_t < 0.35) && abs(msx - lastc_x) < 4 && abs(msy - lastc_y) < 4;
+  lastc_t = unow; lastc_x = msx; lastc_y = msy;
+  uhit = 0;
+  // band nodes on graph
+  uk = 0;
+  loop(8,
+    !uhit ? (
+      unx = f2x(pFRQ[uk]); uny = db2y(min(max(pGN[uk], -24), 24));
+      sqr(msx - unx) + sqr(msy - uny) < 81 ? (
+        uhit = 1;
+        udbl ? ( setp(uk, 2, 0); drag_mode = 0; ) : (
+          drag_mode = 1; drag_b = uk; drag_x0 = msx; drag_y0 = msy;
+          drag_f0 = pFRQ[uk]; drag_g0 = pGN[uk];
+        );
+      );
+    );
+    uk += 1;
+  );
+  // range diamonds
+  uk = 0;
+  loop(8,
+    !uhit && pTYP[uk] > 0.5 && pRNG[uk] != 0 ? (
+      unx = f2x(pFRQ[uk]); uny = db2y(min(max(pGN[uk] + pRNG[uk], -24), 24));
+      sqr(msx - unx) + sqr(msy - uny) < 81 ? (
+        uhit = 1;
+        udbl ? ( setp(uk, 4, 0); drag_mode = 0; ) : (
+          drag_mode = 2; drag_b = uk; drag_y0 = msy; drag_r0 = pRNG[uk];
+        );
+      );
+    );
+    uk += 1;
+  );
+  // strips
+  !uhit && msy >= stripY && msy < stripY + stripH ? (
+    uk = floor((msx - 8)/sw);
+    uk >= 0 && uk < 8 ? (
+      msy < stripY + hdrH ? (
+        pTYP[uk] > 0.5 ? ( gSAVT[uk] = pTYP[uk]; setp(uk, 0, 0); )
+                       : ( setp(uk, 0, gSAVT[uk] > 0.5 ? gSAVT[uk] : 1); );
+      ) : (
+        ur = floor((msy - stripY - hdrH)/rowH);
+        ur == 0 ? (
+          setp(uk, 0, (pTYP[uk] < 0.5 || pTYP[uk] > 2.5) ? 1 : pTYP[uk] + 1);
+        ) : (
+          ur >= 1 && ur <= 7 ? (
+            udbl ? ( setp(uk, ur, defval(uk, ur)); drag_mode = 0; ) : (
+              drag_mode = 3; drag_b = uk; drag_p = ur; drag_y0 = msy;
+              drag_v0 = 0[ur*8 + uk]; drag_acc = 0;
+            );
+          );
+        );
+      );
+    );
+  );
+);
+
+ulmb ? (
+  drag_mode == 1 && (msx != drag_x0 || msy != drag_y0) ? (
+    setp(drag_b, 1, min(max(drag_f0*exp((msx - drag_x0)/gw*6.907755279), 20), 20000));
+    setp(drag_b, 2, min(max(drag_g0 + (drag_y0 - msy)/gh*48, -24), 24));
+  );
+  drag_mode == 2 && msy != drag_y0 ? (
+    setp(drag_b, 4, min(max(drag_r0 + (drag_y0 - msy)/gh*48, -24), 24));
+  );
+  drag_mode == 3 ? (
+    drag_acc += (drag_y0 - msy)*ufine;
+    drag_y0 = msy;
+    drag_acc != 0 ? setp(drag_b, drag_p, newval(drag_p, drag_v0, drag_acc));
+  );
+) : (
+  drag_mode = 0;
+);
+ulmb_prev = ulmb;
+
+// mouse wheel: over a node = Q, over a value = nudge
+mouse_wheel != 0 ? (
+  unotch = mouse_wheel/120;
+  uhit = 0;
+  uk = 0;
+  loop(8,
+    !uhit ? (
+      unx = f2x(pFRQ[uk]); uny = db2y(min(max(pGN[uk], -24), 24));
+      sqr(msx - unx) + sqr(msy - uny) < 400 ? (
+        uhit = 1;
+        setp(uk, 3, min(max(pQ[uk]*exp(unotch*0.1*ufine), 0.1), 10));
+      );
+    );
+    uk += 1;
+  );
+  !uhit && msy >= stripY + hdrH && msy < stripY + stripH ? (
+    uk = floor((msx - 8)/sw);
+    ur = floor((msy - stripY - hdrH)/rowH);
+    uk >= 0 && uk < 8 && ur >= 1 && ur <= 7 ? (
+      setp(uk, ur, newval(ur, 0[ur*8 + uk], unotch*5*ufine));
+    );
+  );
+  mouse_wheel = 0;
+);
+
+// ================= graph =================
+gfx_set(0.11, 0.11, 0.11, 1);
+gfx_rect(gx, gy, gw, gh, 1);
+gfx_setfont(2, "Arial", 12);
+// dB grid
+ud = -24;
+loop(9,
+  uy = db2y(ud);
+  ud == 0 ? gfx_set(0.35, 0.35, 0.35, 1) : gfx_set(0.2, 0.2, 0.2, 1);
+  gfx_line(gx, uy, gx + gw, uy);
+  gfx_set(0.55, 0.55, 0.55, 1);
+  rtext(gx - 5, uy - 6, ud > 0 ? sprintf(#ut, "+%d", ud) : sprintf(#ut, "%d", ud));
+  ud += 6;
+);
+// freq grid
+ui = 0;
+loop(8,
+  uf = 610[ui];
+  ux = f2x(uf);
+  gfx_set(0.2, 0.2, 0.2, 1);
+  gfx_line(ux, gy, ux, gy + gh);
+  gfx_set(0.55, 0.55, 0.55, 1);
+  uf >= 1000 ? sprintf(#ut, "%dk", uf/1000) : sprintf(#ut, "%d", uf);
+  gfx_measurestr(#ut, utw, uth);
+  gfx_x = ux - utw/2; gfx_y = gy + gh + 4;
+  gfx_drawstr(#ut);
+  ui += 1;
+);
+gfx_set(0.5, 0.5, 0.5, 1);
+rtext(gx + gw - 6, gy + 4, "drag node: freq/gain   wheel on node: Q   drag diamond: range   drag values up/down   Ctrl/Shift = fine   double-click = reset");
+
+// curves: grey = resting (static) curve, white = live curve with dynamics
+ufirst = 1;
+ux = gx;
+loop(floor(gw/2) + 1,
+  uf = 20*exp((ux - gx)/gw*6.907755279);
+  us = 0; ul = 0;
+  uk = 0;
+  loop(8,
+    pTYP[uk] > 0.5 && cT0[uk] > 0 ? (
+      us += bandmag(uk, uf, pGN[uk]);
+      ul += bandmag(uk, uf, sCURG[uk]);
+    );
+    uk += 1;
+  );
+  uys = db2y(min(max(us, -24), 24));
+  uyl = db2y(min(max(ul, -24), 24));
+  !ufirst ? (
+    gfx_set(0.5, 0.5, 0.5, 0.8);
+    gfx_line(upx, upys, ux, uys, 1);
+    gfx_set(1, 1, 1, 1);
+    gfx_line(upx, upyl, ux, uyl, 1);
+    gfx_line(upx, upyl + 1, ux, uyl + 1, 1);
+  );
+  upx = ux; upys = uys; upyl = uyl;
+  ufirst = 0;
+  ux += 2;
+);
+
+// nodes
+gfx_setfont(2, "Arial", 11, 'b');
+uk = 0;
+loop(8,
+  uon = pTYP[uk] > 0.5;
+  unx = f2x(pFRQ[uk]);
+  uny = db2y(min(max(pGN[uk], -24), 24));
+  uon && pRNG[uk] != 0 ? (
+    uty = db2y(min(max(pGN[uk] + pRNG[uk], -24), 24));
+    setcol(uk, 0.5);
+    gfx_line(unx, uny, unx, uty);
+    setcol(uk, 1);
+    gfx_triangle(unx, uty - 6, unx + 6, uty, unx, uty + 6, unx - 6, uty);
+    // live gain marker
+    gfx_set(1, 1, 1, 1);
+    gfx_circle(unx, db2y(min(max(sCURG[uk], -24), 24)), 4, 0, 1);
+  );
+  setcol(uk, uon ? 1 : 0.3);
+  gfx_circle(unx, uny, 8, 1, 1);
+  gfx_set(0, 0, 0, 1);
+  sprintf(#ut, "%d", uk + 1);
+  gfx_measurestr(#ut, utw, uth);
+  gfx_x = unx - utw/2; gfx_y = uny - uth/2;
+  gfx_drawstr(#ut);
+  uk += 1;
+);
+
+// ================= strips =================
+uk = 0;
+loop(8,
+  usx = 8 + uk*sw;
+  uon = pTYP[uk] > 0.5;
+  mtw = 12; mtx = usx + sw - mtw - 10;
+  mty = stripY + hdrH + 4; mth = nrows*rowH - 8;
+  uvx = usx + 8; uvr = mtx - 14;
+
+  // peak hold for the level readout
+  uedb = sENVDB[uk];
+  (uedb > gHOLD[uk]) || (unow - gHOLDT[uk] > 1.5) ? ( gHOLD[uk] = uedb; gHOLDT[uk] = unow; );
+
+  gfx_set(0.15, 0.15, 0.15, 1);
+  gfx_rect(usx + 2, stripY, sw - 4, stripH, 1);
+  setcol(uk, uon ? 0.9 : 0.25);
+  gfx_rect(usx + 2, stripY, sw - 4, hdrH, 1);
+  gfx_setfont(3, "Arial", 15, 'b');
+  uon ? gfx_set(0, 0, 0, 1) : gfx_set(0.6, 0.6, 0.6, 1);
+  gfx_x = usx + 9; gfx_y = stripY + 4;
+  gfx_drawstr(sprintf(#ut, "%d", uk + 1));
+  gfx_setfont(1, "Arial", 13);
+  udyn = sCURG[uk] - pGN[uk];
+  !uon ? strcpy(#ut, "OFF - click") :
+    (pRNG[uk] == 0 ? strcpy(#ut, "static") : sprintf(#ut, "dyn %+.1f dB", udyn));
+  rtext(usx + sw - 9, stripY + 5, #ut);
+
+  // meter: detector level, threshold line (yellow), 1.5 s peak tick (white)
+  gfx_set(0, 0, 0, 1);
+  gfx_rect(mtx, mty, mtw, mth, 1);
+  uon ? (
+    ulev = min(max((uedb + 60)/60, 0), 1);
+    uedb > pTHR[uk] ? gfx_set(1, 0.6, 0.2, 1) : gfx_set(0.3, 0.8, 0.4, 1);
+    gfx_rect(mtx, mty + mth*(1 - ulev), mtw, mth*ulev, 1);
+    ulev = min(max((gHOLD[uk] + 60)/60, 0), 1);
+    gfx_set(1, 1, 1, 0.9);
+    gfx_line(mtx, mty + mth*(1 - ulev), mtx + mtw - 1, mty + mth*(1 - ulev));
+  );
+  // change bar (left of meter): how much of the Range is being applied right now
+  gfx_set(0, 0, 0, 1);
+  gfx_rect(mtx - 9, mty, 6, mth, 1);
+  uon && pRNG[uk] != 0 ? (
+    ufr = min(abs(udyn)/abs(pRNG[uk]), 1);
+    pRNG[uk] < 0 ? gfx_set(0.35, 0.6, 1, 1) : gfx_set(1, 0.4, 0.75, 1);
+    gfx_rect(mtx - 9, mty, 6, mth*ufr, 1);
+  );
+  uty = mty + mth*(-pTHR[uk]/60);
+  gfx_set(1, 0.9, 0.2, 1);
+  gfx_rect(mtx - 3, uty - 1, mtw + 6, 2, 1);
+
+  // rows
+  ur = 0;
+  loop(nrows,
+    ury = stripY + hdrH + ur*rowH + 3;
+    // hover / drag highlight
+    ((drag_mode == 3 && drag_b == uk && drag_p == ur) ||
+     (drag_mode == 0 && ur <= 7 && msx >= usx && msx < mtx - 2 && msy >= ury - 2 && msy < ury - 2 + rowH)) ? (
+      gfx_set(1, 1, 1, 0.07);
+      gfx_rect(usx + 4, ury - 2, mtx - usx - 8, rowH, 1);
+    );
+    ur == 0 ? ( strcpy(#ul, "Type");
+      strcpy(#uv, "Hi Shelf");
+      pTYP[uk] < 2.5 ? strcpy(#uv, "Lo Shelf");
+      pTYP[uk] < 1.5 ? strcpy(#uv, "Peak");
+      pTYP[uk] < 0.5 ? strcpy(#uv, "Off"); );
+    ur == 1 ? ( strcpy(#ul, "Freq");
+      pFRQ[uk] < 1000 ? sprintf(#uv, "%.0f Hz", pFRQ[uk]) : sprintf(#uv, "%.2f k", pFRQ[uk]/1000); );
+    ur == 2 ? ( strcpy(#ul, "Gain"); sprintf(#uv, "%+.1f dB", pGN[uk]); );
+    ur == 3 ? ( strcpy(#ul, "Q"); sprintf(#uv, "%.2f", pQ[uk]); );
+    ur == 4 ? ( strcpy(#ul, "Range"); pRNG[uk] == 0 ? strcpy(#uv, "static") : sprintf(#uv, "%+.1f dB", pRNG[uk]); );
+    ur == 5 ? ( strcpy(#ul, "Thresh"); sprintf(#uv, "%.1f dB", pTHR[uk]); );
+    ur == 6 ? ( strcpy(#ul, "Attack"); pAT[uk] < 10 ? sprintf(#uv, "%.1f ms", pAT[uk]) : sprintf(#uv, "%.0f ms", pAT[uk]); );
+    ur == 7 ? ( strcpy(#ul, "Release"); sprintf(#uv, "%.0f ms", pRL[uk]); );
+    ur == 8 ? ( strcpy(#ul, "Level");
+      !uon || gHOLD[uk] < -100 ? strcpy(#uv, "--") : sprintf(#uv, "%.1f dB", gHOLD[uk]); );
+    ur == 9 ? ( strcpy(#ul, "Change");
+      !uon || pRNG[uk] == 0 ? strcpy(#uv, "--") : sprintf(#uv, "%+.1f dB", udyn); );
+    gfx_setfont(2, "Arial", 12);
+    ur >= 8 ? gfx_set(1, 0.9, 0.2, 1) : gfx_set(0.6, 0.6, 0.6, 1);
+    gfx_x = uvx; gfx_y = ury + 2;
+    gfx_drawstr(#ul);
+    gfx_setfont(1, "Arial", 13);
+    uon ? gfx_set(0.93, 0.93, 0.93, 1) : gfx_set(0.45, 0.45, 0.45, 1);
+    ur == 8 && uon && gHOLD[uk] > pTHR[uk] ? gfx_set(1, 0.6, 0.2, 1);
+    ur == 9 && uon && pRNG[uk] != 0 && abs(udyn) > 0.05 ? gfx_set(0.45, 0.7, 1, 1);
+    rtext(uvr, ury + 1, #uv);
+    ur += 1;
+  );
+  uk += 1;
+);
