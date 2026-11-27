@@ -1,7 +1,9 @@
 # TODO
 
 ## Next build
-- [ ] Reset-to-default button: tiny, out of the way (scope to confirm: selected band, whole plugin, or both)
+- [ ] Reset buttons, tiny and out of the way:
+  - "reset band" in a corner of the band panel (selected band only)
+  - "reset all" up by the graph, with an "Are you sure?" confirm
 
 ## Queued
 - [ ] Audiogram mode (needs Bob's audiogram readings, L and R)
