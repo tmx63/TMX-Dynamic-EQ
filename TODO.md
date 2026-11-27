@@ -15,3 +15,9 @@
 ## Queued
 - [ ] Audiogram mode (needs Bob's audiogram readings, L and R)
 - [ ] Polish pass: 3D knobs, Ctrl/Shift fine-adjust on knobs, spectrum analyzer behind the curve (no hidden tilt)
+
+## Related (separate JSFX)
+- [ ] Hearing-test tone generator for REAPER: 12 audiogram frequencies per ear, find-the-threshold,
+      records results as an audiogram to type into the EQ
+- [ ] Low-frequency limit mode: short tones 10-125 Hz, starts very quiet, hard level cap, stop button;
+      warn that at low frequencies speaker/headphone distortion can create audible harmonics
