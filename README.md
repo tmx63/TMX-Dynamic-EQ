@@ -13,8 +13,12 @@ the same detector level the threshold is compared against.
 - **Change**: how far the band has moved from its Gain setting right now
 
 ## Controls
-- Drag values up/down; Ctrl or Shift for fine; mouse wheel nudges; double-click resets
+- Select a band with the 1-8 tabs or by clicking its node on the graph
+- The panel below shows the selected band: knobs for Freq, Gain, Q, Range,
+  Threshold, Attack, Release; buttons for type, Dynamics on/off, Band on/off
+- Knobs: drag up/down; double-click resets; click the value to type one in
 - On the graph: drag a node for freq/gain, wheel on a node for Q, drag the diamond for Range
+- A node shows an orange ring while its band is over threshold
 
 ## Download
 Every push builds automatically. Open the **Actions** tab, pick the latest

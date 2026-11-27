@@ -3,30 +3,82 @@
 
 namespace
 {
-    constexpr int kRows = 11;
-    // row -> parameter (nullptr = read-only row)
-    const char* const rowParam[kRows] = { "type", "freq", "gain", "q", "dyn", "range", "thr", "att", "rel", nullptr, nullptr };
-    const char* const rowLabel[kRows] = { "Type", "Freq", "Gain", "Q", "Dynamics", "Range", "Thresh", "Attack", "Release", "Level", "Change" };
+    const char* const knobParam[TMXDynamicEQAudioProcessorEditor::kKnobs] = { "freq", "gain", "q", "range", "thr", "att", "rel" };
+    const char* const knobLabel[TMXDynamicEQAudioProcessorEditor::kKnobs] = { "Freq", "Gain", "Q", "Range", "Threshold", "Attack", "Release" };
 
     const juce::Colour bandColour[kNumBands] = {
         juce::Colour (0xffff9933), juce::Colour (0xffffd84d), juce::Colour (0xff8cd94d), juce::Colour (0xff4dd9bf),
         juce::Colour (0xff5999ff), juce::Colour (0xffb380ff), juce::Colour (0xffff73bf), juce::Colour (0xffff6666)
     };
 
+    const juce::Colour cOrange (0xffff9933);
+    const juce::Colour cYellow (0xffffe633);
+    const juce::Colour cBlue   (0xff73b3ff);
+    const juce::Colour cPink   (0xffff66bf);
+    const juce::Colour cText   (0xffededed);
+    const juce::Colour cDim    (0xff999999);
+
     constexpr float kLog1000 = 6.907755279f;
     constexpr float kLn10_40 = 0.05756462732485115f;
     constexpr float kMeterFloor = -60.0f;
 
-    juce::String typeName (int t)
+    juce::String formatKnob (int k, double v)
     {
-        switch (t)
+        switch (k)
         {
-            case 1:  return "Peak";
-            case 2:  return "Lo Shelf";
-            case 3:  return "Hi Shelf";
-            default: return "Off";
+            case 0:  return v < 1000.0 ? juce::String::formatted ("%.0f Hz", v) : juce::String::formatted ("%.2f k", v / 1000.0);
+            case 1:  return juce::String::formatted ("%+.1f dB", v);
+            case 2:  return juce::String::formatted ("%.2f", v);
+            case 3:  return juce::String::formatted ("%+.1f dB", v);
+            case 4:  return juce::String::formatted ("%.1f dB", v);
+            case 5:  return v < 10.0 ? juce::String::formatted ("%.1f ms", v) : juce::String::formatted ("%.0f ms", v);
+            case 6:  return juce::String::formatted ("%.0f ms", v);
+            default: return juce::String (v);
         }
     }
+
+    double parseKnob (const juce::String& text)
+    {
+        const auto t = text.trim();
+        double v = t.getDoubleValue();
+        if (t.containsIgnoreCase ("k"))
+            v *= 1000.0;
+        return v;
+    }
+
+    juce::Font font (float size, bool bold = false)
+    {
+        auto o = juce::FontOptions (size);
+        if (bold)
+            o = o.withStyle ("Bold");
+        return juce::Font (o);
+    }
+}
+
+//==============================================================================
+TMXLookAndFeel::TMXLookAndFeel()
+{
+    setColour (juce::Slider::rotarySliderOutlineColourId, juce::Colour (0xff141414));
+    setColour (juce::Slider::thumbColourId, juce::Colours::white);
+    setColour (juce::Slider::textBoxTextColourId, cText);
+    setColour (juce::Slider::textBoxOutlineColourId, juce::Colours::transparentBlack);
+    setColour (juce::Slider::textBoxBackgroundColourId, juce::Colours::transparentBlack);
+    setColour (juce::Slider::textBoxHighlightColourId, juce::Colour (0xff3a5a8a));
+    setColour (juce::TextButton::buttonColourId, juce::Colour (0xff333333));
+    setColour (juce::TextButton::buttonOnColourId, juce::Colour (0xff23395e));
+    setColour (juce::TextButton::textColourOffId, cDim);
+    setColour (juce::TextButton::textColourOnId, juce::Colour (0xff9cc4ff));
+    setColour (juce::ComboBox::outlineColourId, juce::Colours::transparentBlack);
+}
+
+juce::Font TMXLookAndFeel::getLabelFont (juce::Label&)
+{
+    return font (19.0f);
+}
+
+juce::Font TMXLookAndFeel::getTextButtonFont (juce::TextButton&, int)
+{
+    return font (14.0f);
 }
 
 //==============================================================================
@@ -34,15 +86,58 @@ TMXDynamicEQAudioProcessorEditor::TMXDynamicEQAudioProcessorEditor (TMXDynamicEQ
     : AudioProcessorEditor (&p), proc (p)
 {
     for (int b = 0; b < kNumBands; ++b)
-    {
-        hold[b] = -120.0f;
-        holdT[b] = 0.0;
         savedType[b] = 1;
+
+    for (int k = 0; k < kKnobs; ++k)
+    {
+        auto& s = knobs[k];
+        s.setLookAndFeel (&lnf);
+        s.setSliderStyle (juce::Slider::RotaryHorizontalVerticalDrag);
+        s.setTextBoxStyle (juce::Slider::TextBoxBelow, false, 110, 28);
+        s.setTextBoxIsEditable (true);
+        s.setPopupDisplayEnabled (false, false, nullptr);
+        addAndMakeVisible (s);
     }
+
+    const char* typeNames[3] = { "Peak", "Lo shelf", "Hi shelf" };
+    for (int t = 0; t < 3; ++t)
+    {
+        typeBtn[t].setLookAndFeel (&lnf);
+        typeBtn[t].setButtonText (typeNames[t]);
+        typeBtn[t].setColour (juce::TextButton::buttonOnColourId, juce::Colour (0xff4a4a4a));
+        typeBtn[t].setColour (juce::TextButton::textColourOnId, cText);
+        typeBtn[t].onClick = [this, t] { clickSet (sel, "type", (float) (t + 1)); updateControls(); };
+        addAndMakeVisible (typeBtn[t]);
+    }
+
+    dynBtn.setLookAndFeel (&lnf);
+    dynBtn.onClick = [this] { clickSet (sel, "dyn", val (sel, "dyn") > 0.5f ? 0.0f : 1.0f); updateControls(); };
+    addAndMakeVisible (dynBtn);
+
+    onBtn.setLookAndFeel (&lnf);
+    onBtn.setColour (juce::TextButton::buttonOnColourId, juce::Colour (0xff4a4a4a));
+    onBtn.setColour (juce::TextButton::textColourOnId, cText);
+    onBtn.onClick = [this]
+    {
+        const int type = (int) std::lround (val (sel, "type"));
+        if (type > 0)
+        {
+            savedType[sel] = type;
+            clickSet (sel, "type", 0.0f);
+        }
+        else
+        {
+            clickSet (sel, "type", (float) savedType[sel]);
+        }
+        updateControls();
+    };
+    addAndMakeVisible (onBtn);
+
     proc.editorOpen.store (true);
     setResizable (true, true);
-    setResizeLimits (820, 540, 2600, 1500);
-    setSize (1040, 660);
+    setResizeLimits (820, 600, 2600, 1600);
+    setSize (1000, 680);
+    selectBand (0);
     startTimerHz (30);
 }
 
@@ -50,40 +145,122 @@ TMXDynamicEQAudioProcessorEditor::~TMXDynamicEQAudioProcessorEditor()
 {
     stopTimer();
     proc.editorOpen.store (false);
+    for (auto& a : knobAtt)
+        a.reset();
+    for (auto& s : knobs)
+        s.setLookAndFeel (nullptr);
+    for (auto& t : typeBtn)
+        t.setLookAndFeel (nullptr);
+    dynBtn.setLookAndFeel (nullptr);
+    onBtn.setLookAndFeel (nullptr);
+}
+
+void TMXDynamicEQAudioProcessorEditor::selectBand (int b)
+{
+    sel = juce::jlimit (0, kNumBands - 1, b);
+    for (int k = 0; k < kKnobs; ++k)
+    {
+        knobAtt[k].reset();
+        knobAtt[k] = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment> (
+            proc.apvts, TMXDynamicEQAudioProcessor::pid (sel, knobParam[k]), knobs[k]);
+        knobs[k].textFromValueFunction = [k] (double v) { return formatKnob (k, v); };
+        knobs[k].valueFromTextFunction = [] (const juce::String& t) { return parseKnob (t); };
+        knobs[k].updateText();
+    }
+    hold = -120.0f;
+    updateControls();
+    repaint();
+}
+
+void TMXDynamicEQAudioProcessorEditor::updateControls()
+{
+    const int type = (int) std::lround (val (sel, "type"));
+    const bool on = type > 0;
+    const bool dyn = val (sel, "dyn") > 0.5f;
+
+    for (int t = 0; t < 3; ++t)
+        typeBtn[t].setToggleState (type == t + 1, juce::dontSendNotification);
+
+    dynBtn.setButtonText (dyn ? "Dynamics on" : "Dynamics off");
+    dynBtn.setToggleState (dyn, juce::dontSendNotification);
+    onBtn.setButtonText (on ? "Band on" : "Band off");
+    onBtn.setToggleState (on, juce::dontSendNotification);
+
+    for (int k = 0; k < kKnobs; ++k)
+    {
+        const bool dynKnob = k >= 3;
+        knobs[k].setAlpha (! on ? 0.4f : (dynKnob && ! dyn ? 0.45f : 1.0f));
+        knobs[k].setColour (juce::Slider::rotarySliderFillColourId,
+                            k == 3 ? (val (sel, "range") < 0.0f ? cBlue : cPink) : (k == 4 ? cYellow : bandColour[sel]));
+    }
 }
 
 void TMXDynamicEQAudioProcessorEditor::timerCallback()
 {
     const double now = juce::Time::getMillisecondCounterHiRes() * 0.001;
-    for (int b = 0; b < kNumBands; ++b)
+    const float e = proc.envDb[(size_t) sel].load();
+    if (e > hold || now - holdT > 1.5)
     {
-        const float e = proc.envDb[(size_t) b].load();
-        if (e > hold[b] || now - holdT[b] > 1.5)
-        {
-            hold[b] = e;
-            holdT[b] = now;
-        }
+        hold = e;
+        holdT = now;
     }
+    updateControls();
     repaint();
 }
 
 //==============================================================================
-// layout + helpers
+// layout
 TMXDynamicEQAudioProcessorEditor::Layout TMXDynamicEQAudioProcessorEditor::computeLayout() const
 {
     Layout L;
     L.W = (float) getWidth();
     L.H = (float) getHeight();
-    L.rowH = 20.0f;
-    L.hdrH = 24.0f;
-    L.stripH = L.hdrH + kRows * L.rowH + 8.0f;
-    L.stripY = L.H - L.stripH - 8.0f;
+
     L.gx = 40.0f;
     L.gy = 12.0f;
     L.gw = L.W - L.gx - 14.0f;
-    L.gh = juce::jmax (60.0f, L.stripY - L.gy - 30.0f);
-    L.sw = (L.W - 16.0f) / (float) kNumBands;
+    const float graphBottom = std::round (L.H * 0.42f);
+    L.gh = juce::jmax (80.0f, graphBottom - L.gy - 20.0f);
+
+    L.tabY = L.gy + L.gh + 22.0f;
+    L.tabH = 30.0f;
+    L.tabW = (L.W - 16.0f) / (float) kNumBands;
+
+    L.panelX = 8.0f;
+    L.panelY = L.tabY + L.tabH;
+    L.panelW = L.W - 16.0f;
+    L.panelH = L.H - L.panelY - 8.0f;
+
+    const float meterW = 130.0f;
+    L.ctlX = L.panelX + 12.0f;
+    L.ctlW = L.panelW - meterW - 24.0f;
+    L.gridY = L.panelY + 52.0f;
+    L.cellW = L.ctlW / 4.0f;
+    L.cellH = (L.panelY + L.panelH - 8.0f - L.gridY) / 2.0f;
+
+    L.meterX = L.panelX + L.panelW - meterW;
+    L.meterY = L.gridY + 4.0f;
+    L.meterH = L.panelY + L.panelH - 30.0f - L.meterY;
     return L;
+}
+
+void TMXDynamicEQAudioProcessorEditor::resized()
+{
+    const auto L = computeLayout();
+
+    const float by = L.panelY + 12.0f;
+    for (int t = 0; t < 3; ++t)
+        typeBtn[t].setBounds ((int) (L.ctlX + (float) t * 92.0f), (int) by, 86, 28);
+    onBtn.setBounds ((int) (L.ctlX + L.ctlW - 100.0f), (int) by, 100, 28);
+    dynBtn.setBounds ((int) (L.ctlX + L.ctlW - 236.0f), (int) by, 128, 28);
+
+    for (int k = 0; k < kKnobs; ++k)
+    {
+        const float cx = L.ctlX + (float) (k % 4) * L.cellW;
+        const float cy = L.gridY + (float) (k / 4) * L.cellH;
+        knobs[k].setTextBoxStyle (juce::Slider::TextBoxBelow, false, (int) juce::jmin (130.0f, L.cellW - 8.0f), 28);
+        knobs[k].setBounds (juce::Rectangle<float> (cx + 4.0f, cy, L.cellW - 8.0f, L.cellH - 20.0f).toNearestInt());
+    }
 }
 
 float TMXDynamicEQAudioProcessorEditor::f2x (const Layout& L, float f) const
@@ -180,6 +357,8 @@ juce::Point<float> TMXDynamicEQAudioProcessorEditor::diamondPos (const Layout& L
 
 int TMXDynamicEQAudioProcessorEditor::hitNode (const Layout& L, juce::Point<float> p, float radius) const
 {
+    if (nodePos (L, sel).getDistanceFrom (p) < radius)
+        return sel;
     for (int b = 0; b < kNumBands; ++b)
         if (nodePos (L, b).getDistanceFrom (p) < radius)
             return b;
@@ -194,63 +373,32 @@ int TMXDynamicEQAudioProcessorEditor::hitDiamond (const Layout& L, juce::Point<f
     return -1;
 }
 
-bool TMXDynamicEQAudioProcessorEditor::hitStrip (const Layout& L, juce::Point<float> p, int& band, int& row) const
+int TMXDynamicEQAudioProcessorEditor::hitTab (const Layout& L, juce::Point<float> p) const
 {
-    if (p.y < L.stripY || p.y >= L.stripY + L.stripH)
-        return false;
-    band = (int) std::floor ((p.x - 8.0f) / L.sw);
-    if (band < 0 || band >= kNumBands)
-        return false;
-    if (p.y < L.stripY + L.hdrH)
-    {
-        row = -1;
-        return true;
-    }
-    row = (int) std::floor ((p.y - L.stripY - L.hdrH) / L.rowH);
-    return row >= 0 && row < kRows;
-}
-
-bool TMXDynamicEQAudioProcessorEditor::isDragRow (int row)
-{
-    return row == 1 || row == 2 || row == 3 || row == 5 || row == 6 || row == 7 || row == 8;
-}
-
-float TMXDynamicEQAudioProcessorEditor::newVal (int row, float v0, float d)
-{
-    switch (row)
-    {
-        case 1: return juce::jlimit (20.0f, 20000.0f, v0 * std::exp (d * 0.0138629436f)); // 50 px / octave
-        case 2: return juce::jlimit (-24.0f, 24.0f, v0 + d * 0.1f);
-        case 3: return juce::jlimit (0.1f, 10.0f, v0 * std::exp (d * 0.0086643398f));
-        case 5: return juce::jlimit (-24.0f, 24.0f, v0 + d * 0.1f);
-        case 6: return juce::jlimit (-60.0f, 0.0f, v0 + d * 0.2f);
-        case 7: return juce::jlimit (0.1f, 200.0f, v0 * std::exp (d * 0.0115524530f));
-        case 8: return juce::jlimit (5.0f, 2000.0f, v0 * std::exp (d * 0.0115524530f));
-        default: return v0;
-    }
+    if (p.y < L.tabY || p.y >= L.tabY + L.tabH)
+        return -1;
+    const int b = (int) std::floor ((p.x - 8.0f) / L.tabW);
+    return (b >= 0 && b < kNumBands) ? b : -1;
 }
 
 //==============================================================================
-// mouse
-void TMXDynamicEQAudioProcessorEditor::mouseMove (const juce::MouseEvent& e)
-{
-    mousePos = e.position;
-}
-
-void TMXDynamicEQAudioProcessorEditor::mouseExit (const juce::MouseEvent&)
-{
-    mousePos = { -1000.0f, -1000.0f };
-}
-
+// mouse (graph and tabs; knobs and buttons handle their own)
 void TMXDynamicEQAudioProcessorEditor::mouseDown (const juce::MouseEvent& e)
 {
     const auto L = computeLayout();
     const auto p = e.position;
-    mousePos = p;
     dragMode = Drag::None;
+
+    if (int b = hitTab (L, p); b >= 0)
+    {
+        selectBand (b);
+        return;
+    }
 
     if (int b = hitNode (L, p, 9.0f); b >= 0)
     {
+        if (b != sel)
+            selectBand (b);
         dragMode = Drag::Node;
         dragBand = b;
         dragX0 = p.x; dragY0 = p.y;
@@ -263,49 +411,13 @@ void TMXDynamicEQAudioProcessorEditor::mouseDown (const juce::MouseEvent& e)
 
     if (int b = hitDiamond (L, p); b >= 0)
     {
+        if (b != sel)
+            selectBand (b);
         dragMode = Drag::Diamond;
         dragBand = b;
         dragY0 = p.y;
         dragR0 = val (b, "range");
         if (auto* q = par (b, "range")) q->beginChangeGesture();
-        return;
-    }
-
-    int b = -1, row = -1;
-    if (! hitStrip (L, p, b, row))
-        return;
-
-    const int type = (int) std::lround (val (b, "type"));
-
-    if (row == -1) // header: band on/off
-    {
-        if (type > 0)
-        {
-            savedType[b] = type;
-            clickSet (b, "type", 0.0f);
-        }
-        else
-        {
-            clickSet (b, "type", (float) savedType[b]);
-        }
-    }
-    else if (row == 0) // type: cycle Peak -> Lo Shelf -> Hi Shelf
-    {
-        clickSet (b, "type", (float) ((type < 1 || type >= 3) ? 1 : type + 1));
-    }
-    else if (row == 4) // dynamics on/off
-    {
-        clickSet (b, "dyn", val (b, "dyn") > 0.5f ? 0.0f : 1.0f);
-    }
-    else if (isDragRow (row))
-    {
-        dragMode = Drag::Value;
-        dragBand = b;
-        dragRow = row;
-        dragV0 = val (b, rowParam[row]);
-        dragAcc = 0.0f;
-        lastY = p.y;
-        if (auto* q = par (b, rowParam[row])) q->beginChangeGesture();
     }
 }
 
@@ -313,53 +425,29 @@ void TMXDynamicEQAudioProcessorEditor::mouseDrag (const juce::MouseEvent& e)
 {
     const auto L = computeLayout();
     const auto p = e.position;
-    mousePos = p;
     const float fine = (e.mods.isCtrlDown() || e.mods.isShiftDown()) ? 0.1f : 1.0f;
 
-    switch (dragMode)
+    if (dragMode == Drag::Node)
     {
-        case Drag::Node:
-            if (p.x != dragX0 || p.y != dragY0)
-            {
-                setVal (dragBand, "freq", juce::jlimit (20.0f, 20000.0f, dragF0 * std::exp ((p.x - dragX0) / L.gw * kLog1000)));
-                setVal (dragBand, "gain", juce::jlimit (-24.0f, 24.0f, dragG0 + (dragY0 - p.y) / L.gh * 48.0f));
-            }
-            break;
-
-        case Drag::Diamond:
-            if (p.y != dragY0)
-                setVal (dragBand, "range", juce::jlimit (-24.0f, 24.0f, dragR0 + (dragY0 - p.y) / L.gh * 48.0f));
-            break;
-
-        case Drag::Value:
-            dragAcc += (lastY - p.y) * fine;
-            lastY = p.y;
-            setVal (dragBand, rowParam[dragRow], newVal (dragRow, dragV0, dragAcc));
-            break;
-
-        case Drag::None:
-        default:
-            break;
+        setVal (dragBand, "freq", juce::jlimit (20.0f, 20000.0f, dragF0 * std::exp ((p.x - dragX0) * fine / L.gw * kLog1000)));
+        setVal (dragBand, "gain", juce::jlimit (-24.0f, 24.0f, dragG0 + (dragY0 - p.y) * fine / L.gh * 48.0f));
+    }
+    else if (dragMode == Drag::Diamond)
+    {
+        setVal (dragBand, "range", juce::jlimit (-24.0f, 24.0f, dragR0 + (dragY0 - p.y) * fine / L.gh * 48.0f));
     }
 }
 
 void TMXDynamicEQAudioProcessorEditor::mouseUp (const juce::MouseEvent&)
 {
-    switch (dragMode)
+    if (dragMode == Drag::Node)
     {
-        case Drag::Node:
-            if (auto* q = par (dragBand, "freq")) q->endChangeGesture();
-            if (auto* q = par (dragBand, "gain")) q->endChangeGesture();
-            break;
-        case Drag::Diamond:
-            if (auto* q = par (dragBand, "range")) q->endChangeGesture();
-            break;
-        case Drag::Value:
-            if (auto* q = par (dragBand, rowParam[dragRow])) q->endChangeGesture();
-            break;
-        case Drag::None:
-        default:
-            break;
+        if (auto* q = par (dragBand, "freq")) q->endChangeGesture();
+        if (auto* q = par (dragBand, "gain")) q->endChangeGesture();
+    }
+    else if (dragMode == Drag::Diamond)
+    {
+        if (auto* q = par (dragBand, "range")) q->endChangeGesture();
     }
     dragMode = Drag::None;
 }
@@ -367,21 +455,10 @@ void TMXDynamicEQAudioProcessorEditor::mouseUp (const juce::MouseEvent&)
 void TMXDynamicEQAudioProcessorEditor::mouseDoubleClick (const juce::MouseEvent& e)
 {
     const auto L = computeLayout();
-    const auto p = e.position;
-
-    if (int b = hitNode (L, p, 9.0f); b >= 0)
-    {
+    if (int b = hitNode (L, e.position, 9.0f); b >= 0)
         resetToDefault (b, "gain");
-        return;
-    }
-    if (int b = hitDiamond (L, p); b >= 0)
-    {
-        resetToDefault (b, "range");
-        return;
-    }
-    int b = -1, row = -1;
-    if (hitStrip (L, p, b, row) && isDragRow (row))
-        resetToDefault (b, rowParam[row]);
+    else if (int d = hitDiamond (L, e.position); d >= 0)
+        resetToDefault (d, "range");
 }
 
 void TMXDynamicEQAudioProcessorEditor::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& w)
@@ -389,18 +466,12 @@ void TMXDynamicEQAudioProcessorEditor::mouseWheelMove (const juce::MouseEvent& e
     if (w.deltaY == 0.0f)
         return;
     const auto L = computeLayout();
-    const auto p = e.position;
-    const float step = w.deltaY > 0.0f ? 1.0f : -1.0f;
-    const float fine = (e.mods.isCtrlDown() || e.mods.isShiftDown()) ? 0.1f : 1.0f;
-
-    if (int b = hitNode (L, p, 20.0f); b >= 0)
+    if (int b = hitNode (L, e.position, 20.0f); b >= 0)
     {
+        const float step = w.deltaY > 0.0f ? 1.0f : -1.0f;
+        const float fine = (e.mods.isCtrlDown() || e.mods.isShiftDown()) ? 0.1f : 1.0f;
         clickSet (b, "q", juce::jlimit (0.1f, 10.0f, val (b, "q") * std::exp (step * 0.1f * fine)));
-        return;
     }
-    int b = -1, row = -1;
-    if (hitStrip (L, p, b, row) && isDragRow (row))
-        clickSet (b, rowParam[row], newVal (row, val (b, rowParam[row]), step * 5.0f * fine));
 }
 
 //==============================================================================
@@ -410,45 +481,41 @@ void TMXDynamicEQAudioProcessorEditor::paint (juce::Graphics& g)
     g.fillAll (juce::Colour (0xff1a1a1a));
     const auto L = computeLayout();
     paintGraph (g, L);
-    for (int b = 0; b < kNumBands; ++b)
-        paintStrip (g, L, b);
+    paintTabs (g, L);
+    paintPanel (g, L);
 }
 
 void TMXDynamicEQAudioProcessorEditor::paintGraph (juce::Graphics& g, const Layout& L)
 {
-    g.setColour (juce::Colour (0xff1c1c1c));
+    g.setColour (juce::Colour (0xff1e1e1e));
     g.fillRect (L.gx, L.gy, L.gw, L.gh);
+    g.setFont (font (12.0f));
 
-    g.setFont (juce::Font (juce::FontOptions (12.0f)));
-
-    // dB grid
     for (int d = -24; d <= 24; d += 6)
     {
         const float y = db2y (L, (float) d);
-        g.setColour (d == 0 ? juce::Colour (0xff5a5a5a) : juce::Colour (0xff333333));
+        g.setColour (d == 0 ? juce::Colour (0xff5a5a5a) : juce::Colour (0xff303030));
         g.drawHorizontalLine ((int) y, L.gx, L.gx + L.gw);
         g.setColour (juce::Colour (0xff8c8c8c));
         g.drawText (d > 0 ? "+" + juce::String (d) : juce::String (d),
                     juce::Rectangle<float> (0.0f, y - 7.0f, L.gx - 5.0f, 14.0f), juce::Justification::centredRight);
     }
 
-    // frequency grid
     const float gridF[] = { 50, 100, 200, 500, 1000, 2000, 5000, 10000 };
     for (float f : gridF)
     {
         const float x = f2x (L, f);
-        g.setColour (juce::Colour (0xff333333));
+        g.setColour (juce::Colour (0xff303030));
         g.drawVerticalLine ((int) x, L.gy, L.gy + L.gh);
         g.setColour (juce::Colour (0xff8c8c8c));
         const juce::String s = f >= 1000.0f ? juce::String ((int) (f / 1000.0f)) + "k" : juce::String ((int) f);
         g.drawText (s, juce::Rectangle<float> (x - 20.0f, L.gy + L.gh + 3.0f, 40.0f, 14.0f), juce::Justification::centred);
     }
 
-    g.setColour (juce::Colour (0xff808080));
-    g.drawText ("drag node: freq/gain    wheel on node: Q    drag diamond: range    drag values up/down    Ctrl/Shift = fine    double-click = reset",
+    g.setColour (juce::Colour (0xff707070));
+    g.drawText ("click node or tab: select    drag node: freq/gain    wheel on node: Q    drag diamond: range    double-click: reset",
                 juce::Rectangle<float> (L.gx + 6.0f, L.gy + 3.0f, L.gw - 12.0f, 14.0f), juce::Justification::centredRight);
 
-    // curves: grey = resting curve, white = live curve including dynamics
     juce::Path stat, live;
     bool first = true;
     for (float x = L.gx; x <= L.gx + L.gw; x += 2.0f)
@@ -472,14 +539,15 @@ void TMXDynamicEQAudioProcessorEditor::paintGraph (juce::Graphics& g, const Layo
     g.setColour (juce::Colours::white);
     g.strokePath (live, juce::PathStrokeType (2.0f));
 
-    // nodes
-    g.setFont (juce::Font (juce::FontOptions (11.0f).withStyle ("Bold")));
-    for (int b = 0; b < kNumBands; ++b)
+    g.setFont (font (11.0f, true));
+    for (int i = 0; i < kNumBands; ++i)
     {
+        const int b = (i + sel + 1) % kNumBands; // selected band drawn last, on top
         const bool on = val (b, "type") > 0.5f;
+        const bool dyn = on && val (b, "dyn") > 0.5f;
         const auto np = nodePos (L, b);
 
-        if (on && val (b, "dyn") > 0.5f)
+        if (dyn)
         {
             const auto dp = diamondPos (L, b);
             g.setColour (bandColour[b].withAlpha (0.5f));
@@ -492,127 +560,139 @@ void TMXDynamicEQAudioProcessorEditor::paintGraph (juce::Graphics& g, const Layo
             d.closeSubPath();
             g.setColour (bandColour[b]);
             g.fillPath (d);
-            // live gain marker
             const float cy = db2y (L, juce::jlimit (-24.0f, 24.0f, proc.curGain[(size_t) b].load()));
             g.setColour (juce::Colours::white);
             g.drawEllipse (np.x - 4.0f, cy - 4.0f, 8.0f, 8.0f, 1.5f);
         }
 
+        if (on && proc.envDb[(size_t) b].load() > val (b, "thr"))
+        {
+            g.setColour (cOrange);
+            g.drawEllipse (np.x - 11.0f, np.y - 11.0f, 22.0f, 22.0f, 2.0f);
+        }
+        if (b == sel)
+        {
+            g.setColour (juce::Colours::white);
+            g.drawEllipse (np.x - 14.0f, np.y - 14.0f, 28.0f, 28.0f, 1.5f);
+        }
+
         g.setColour (bandColour[b].withAlpha (on ? 1.0f : 0.3f));
         g.fillEllipse (np.x - 8.0f, np.y - 8.0f, 16.0f, 16.0f);
-        g.setColour (juce::Colours::black);
+        g.setColour (on ? juce::Colours::black : juce::Colour (0xff777777));
         g.drawText (juce::String (b + 1), juce::Rectangle<float> (np.x - 8.0f, np.y - 8.0f, 16.0f, 16.0f),
                     juce::Justification::centred);
     }
 }
 
-void TMXDynamicEQAudioProcessorEditor::paintStrip (juce::Graphics& g, const Layout& L, int b)
+void TMXDynamicEQAudioProcessorEditor::paintTabs (juce::Graphics& g, const Layout& L)
 {
-    const float sx = 8.0f + (float) b * L.sw;
-    const int type = (int) std::lround (val (b, "type"));
-    const bool on = type > 0;
-    const bool dyn = val (b, "dyn") > 0.5f;
-    const float gain = val (b, "gain");
-    const float range = val (b, "range");
-    const float thr = val (b, "thr");
-    const float cur = proc.curGain[(size_t) b].load();
-    const float change = cur - gain;
-    const float level = proc.envDb[(size_t) b].load();
-
-    const float mtw = 12.0f;
-    const float mtx = sx + L.sw - mtw - 10.0f;
-    const float mty = L.stripY + L.hdrH + 4.0f;
-    const float mth = kRows * L.rowH - 8.0f;
-    const float vx = sx + 8.0f;
-    const float vr = mtx - 14.0f;
-
-    // background + header
-    g.setColour (juce::Colour (0xff262626));
-    g.fillRect (sx + 2.0f, L.stripY, L.sw - 4.0f, L.stripH);
-    g.setColour (bandColour[b].withAlpha (on ? 0.9f : 0.25f));
-    g.fillRect (sx + 2.0f, L.stripY, L.sw - 4.0f, L.hdrH);
-
-    g.setColour (on ? juce::Colours::black : juce::Colour (0xff999999));
-    g.setFont (juce::Font (juce::FontOptions (15.0f).withStyle ("Bold")));
-    g.drawText (juce::String (b + 1), juce::Rectangle<float> (sx + 9.0f, L.stripY, 30.0f, L.hdrH), juce::Justification::centredLeft);
-    g.setFont (juce::Font (juce::FontOptions (13.0f)));
-    juce::String hdr = ! on ? "OFF - click" : (dyn ? juce::String::formatted ("dyn %+.1f dB", change) : juce::String ("static"));
-    g.drawText (hdr, juce::Rectangle<float> (sx + 30.0f, L.stripY, L.sw - 39.0f, L.hdrH), juce::Justification::centredRight);
-
-    // level meter: detector level, threshold line (yellow), 1.5 s peak tick (white)
-    g.setColour (juce::Colours::black);
-    g.fillRect (mtx, mty, mtw, mth);
-    const auto lvlFrac = [] (float db) { return juce::jlimit (0.0f, 1.0f, (db - kMeterFloor) / -kMeterFloor); };
-    if (on && level > -119.0f)
+    for (int b = 0; b < kNumBands; ++b)
     {
-        const float f = lvlFrac (level);
-        g.setColour (level > thr ? juce::Colour (0xffff9933) : juce::Colour (0xff4dcc66));
-        g.fillRect (mtx, mty + mth * (1.0f - f), mtw, mth * f);
-        const float h = lvlFrac (hold[b]);
-        g.setColour (juce::Colours::white.withAlpha (0.9f));
-        g.drawHorizontalLine ((int) (mty + mth * (1.0f - h)), mtx, mtx + mtw);
-    }
-    g.setColour (juce::Colour (0xffffe633));
-    g.fillRect (mtx - 3.0f, mty + mth * (1.0f - lvlFrac (thr)) - 1.0f, mtw + 6.0f, 2.0f);
+        const bool on = val (b, "type") > 0.5f;
+        const auto r = juce::Rectangle<float> (8.0f + (float) b * L.tabW + 2.0f, L.tabY, L.tabW - 4.0f, L.tabH);
 
-    // change bar: how much of the Range is being applied right now
+        if (b == sel)
+        {
+            g.setColour (bandColour[b]);
+            g.fillRoundedRectangle (r, 5.0f);
+            g.setColour (juce::Colour (0xff1a1030));
+        }
+        else
+        {
+            g.setColour (juce::Colour (0xff2a2a2a));
+            g.fillRoundedRectangle (r, 5.0f);
+            g.setColour (on ? bandColour[b] : juce::Colour (0xff666666));
+        }
+        g.setFont (font (15.0f, b == sel));
+        g.drawText (on ? juce::String (b + 1) : juce::String (b + 1) + " off", r, juce::Justification::centred);
+    }
+}
+
+void TMXDynamicEQAudioProcessorEditor::paintPanel (juce::Graphics& g, const Layout& L)
+{
+    const int type = (int) std::lround (val (sel, "type"));
+    const bool on = type > 0;
+    const bool dyn = val (sel, "dyn") > 0.5f;
+    const float gain = val (sel, "gain");
+    const float range = val (sel, "range");
+    const float thr = val (sel, "thr");
+    const float change = proc.curGain[(size_t) sel].load() - gain;
+    const float level = proc.envDb[(size_t) sel].load();
+
+    g.setColour (juce::Colour (0xff262626));
+    g.fillRect (L.panelX, L.panelY, L.panelW, L.panelH);
+    g.setColour (bandColour[sel]);
+    g.fillRect (L.panelX, L.panelY, L.panelW, 2.0f);
+
+    // knob captions
+    g.setFont (font (13.0f));
+    g.setColour (cDim);
+    for (int k = 0; k < kKnobs; ++k)
+    {
+        const float cx = L.ctlX + (float) (k % 4) * L.cellW;
+        const float cy = L.gridY + (float) (k / 4) * L.cellH;
+        g.drawText (knobLabel[k], juce::Rectangle<float> (cx, cy + L.cellH - 20.0f, L.cellW, 16.0f), juce::Justification::centred);
+    }
+
+    // change readout in the 8th cell
+    {
+        const auto cell = juce::Rectangle<float> (L.ctlX + 3.0f * L.cellW + 10.0f, L.gridY + L.cellH + 10.0f,
+                                                  L.cellW - 20.0f, L.cellH - 30.0f);
+        g.setColour (juce::Colour (0xff1c1c1c));
+        g.fillRoundedRectangle (cell, 6.0f);
+        const bool active = on && dyn && std::abs (change) > 0.05f;
+        g.setColour (! on || ! dyn ? juce::Colour (0xff666666) : (active ? cBlue : cText));
+        g.setFont (font (28.0f));
+        g.drawText (! on ? juce::String ("off") : (! dyn ? juce::String ("static") : juce::String::formatted ("%+.1f dB", change)),
+                    cell.withTrimmedBottom (cell.getHeight() * 0.35f), juce::Justification::centredBottom);
+        g.setFont (font (13.0f));
+        g.setColour (cDim);
+        g.drawText ("Change now", cell.withTrimmedTop (cell.getHeight() * 0.68f), juce::Justification::centredTop);
+    }
+
+    // meters: change bar, level meter with threshold (yellow) and 1.5 s peak tick (white)
+    const float mx = L.meterX;
+    const float my = L.meterY;
+    const float mh = L.meterH;
+    const auto lvlFrac = [] (float db) { return juce::jlimit (0.0f, 1.0f, (db - kMeterFloor) / -kMeterFloor); };
+
     g.setColour (juce::Colours::black);
-    g.fillRect (mtx - 9.0f, mty, 6.0f, mth);
+    g.fillRect (mx, my, 12.0f, mh);
     if (on && dyn && range != 0.0f)
     {
         const float fr = juce::jlimit (0.0f, 1.0f, std::abs (change) / std::abs (range));
-        g.setColour (range < 0.0f ? juce::Colour (0xff5999ff) : juce::Colour (0xffff66bf));
-        g.fillRect (mtx - 9.0f, mty, 6.0f, mth * fr);
+        g.setColour (range < 0.0f ? juce::Colour (0xff5999ff) : cPink);
+        g.fillRect (mx, my, 12.0f, mh * fr);
     }
 
-    // rows
-    for (int r = 0; r < kRows; ++r)
+    const float lx = mx + 22.0f, lw = 26.0f;
+    g.setColour (juce::Colours::black);
+    g.fillRect (lx, my, lw, mh);
+    if (on && level > -119.0f)
     {
-        const float ry = L.stripY + L.hdrH + (float) r * L.rowH;
-        const juce::Rectangle<float> rowRect (sx + 4.0f, ry + 1.0f, mtx - sx - 18.0f, L.rowH);
-        const bool active = (dragMode == Drag::Value && dragBand == b && dragRow == r);
-        const bool hover = (dragMode == Drag::None && rowParam[r] != nullptr && rowRect.contains (mousePos));
-        if (active || hover)
-        {
-            g.setColour (juce::Colours::white.withAlpha (0.07f));
-            g.fillRect (rowRect);
-        }
-
-        juce::String v;
-        juce::Colour vc = on ? juce::Colour (0xffededed) : juce::Colour (0xff737373);
-        const bool dynRow = (r >= 5 && r <= 8);
-        if (dynRow && ! dyn && on)
-            vc = juce::Colour (0xff8a8a8a);
-
-        switch (r)
-        {
-            case 0: v = typeName (type); break;
-            case 1: { const float f = val (b, "freq");
-                      v = f < 1000.0f ? juce::String::formatted ("%.0f Hz", f) : juce::String::formatted ("%.2f k", f / 1000.0f); } break;
-            case 2: v = juce::String::formatted ("%+.1f dB", gain); break;
-            case 3: v = juce::String::formatted ("%.2f", val (b, "q")); break;
-            case 4: v = dyn ? "ON" : "off";
-                    if (on && dyn) vc = juce::Colour (0xff73b3ff);
-                    break;
-            case 5: v = juce::String::formatted ("%+.1f dB", range); break;
-            case 6: v = juce::String::formatted ("%.1f dB", thr); break;
-            case 7: { const float a = val (b, "att");
-                      v = a < 10.0f ? juce::String::formatted ("%.1f ms", a) : juce::String::formatted ("%.0f ms", a); } break;
-            case 8: v = juce::String::formatted ("%.0f ms", val (b, "rel")); break;
-            case 9: v = (! on || hold[b] < -100.0f) ? juce::String ("--") : juce::String::formatted ("%.1f dB", hold[b]);
-                    if (on && hold[b] > thr) vc = juce::Colour (0xffff9933);
-                    break;
-            case 10: v = (! on || ! dyn) ? juce::String ("--") : juce::String::formatted ("%+.1f dB", change);
-                     if (on && dyn && std::abs (change) > 0.05f) vc = juce::Colour (0xff73b3ff);
-                     break;
-            default: break;
-        }
-
-        g.setFont (juce::Font (juce::FontOptions (12.0f)));
-        g.setColour (r >= 9 ? juce::Colour (0xffffe633) : juce::Colour (0xff999999));
-        g.drawText (rowLabel[r], juce::Rectangle<float> (vx, ry, vr - vx, L.rowH), juce::Justification::centredLeft);
-        g.setFont (juce::Font (juce::FontOptions (13.0f)));
-        g.setColour (vc);
-        g.drawText (v, juce::Rectangle<float> (vx, ry, vr - vx, L.rowH), juce::Justification::centredRight);
+        const float f = lvlFrac (level);
+        g.setColour (level > thr ? cOrange : juce::Colour (0xff4dcc66));
+        g.fillRect (lx, my + mh * (1.0f - f), lw, mh * f);
+        const float h = lvlFrac (hold);
+        g.setColour (juce::Colours::white.withAlpha (0.9f));
+        g.drawHorizontalLine ((int) (my + mh * (1.0f - h)), lx, lx + lw);
     }
+    const float ty = my + mh * (1.0f - lvlFrac (thr));
+    g.setColour (cYellow);
+    g.fillRect (lx - 4.0f, ty - 1.0f, lw + 8.0f, 2.0f);
+
+    g.setFont (font (12.0f));
+    const float tx = lx + lw + 8.0f;
+    g.setColour (cYellow);
+    g.drawText (juce::String::formatted ("%.1f", thr), juce::Rectangle<float> (tx, ty - 8.0f, 50.0f, 16.0f), juce::Justification::centredLeft);
+    g.setColour (cDim);
+    g.drawText ("0", juce::Rectangle<float> (tx, my - 6.0f, 50.0f, 12.0f), juce::Justification::centredLeft);
+    g.drawText ("-60", juce::Rectangle<float> (tx, my + mh - 6.0f, 50.0f, 12.0f), juce::Justification::centredLeft);
+    g.drawText ("Chg", juce::Rectangle<float> (mx - 8.0f, my + mh + 4.0f, 28.0f, 14.0f), juce::Justification::centred);
+    g.drawText ("Level", juce::Rectangle<float> (lx - 8.0f, my + mh + 4.0f, lw + 16.0f, 14.0f), juce::Justification::centred);
+
+    g.setFont (font (15.0f));
+    g.setColour (on && hold > thr ? cOrange : cText);
+    g.drawText ((! on || hold < -100.0f) ? juce::String ("--") : juce::String::formatted ("%.1f dB", hold),
+                juce::Rectangle<float> (mx - 10.0f, L.panelY + 14.0f, 120.0f, 24.0f), juce::Justification::centred);
 }
